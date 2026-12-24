@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SPHIGS 3D Tank — WebAssembly Test Page</title>
+  <style>
+    :root {
+      --bg: #0e1116;
+      --surface: #161b22;
+      --surface-2: #1f2630;
+      --border: #2d3643;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #2ea043;
+      --accent-hover: #3fb950;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top, #171e29 0%, var(--bg) 65%);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 16px 40px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 820px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.35rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.875rem;
+    }
+
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.78rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .badge strong { color: var(--text); font-weight: 600; }
+
+    .stage-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .canvas-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 750 / 500;
+      background: #14181e;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      outline: none;
+    }
+
+    .canvas-wrap:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(46, 160, 67, 0.25);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+    }
+
+    .overlay-hud {
+      position: absolute;
+      top: 10px;
+      left: 12px;
+      display: flex;
+      gap: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.75rem;
+      color: rgba(230, 237, 243, 0.8);
+      background: rgba(14, 17, 22, 0.65);
+      backdrop-filter: blur(4px);
+      padding: 5px 10px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      pointer-events: none;
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px;
+    }
+
+    .control-group {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .control-label {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    button {
+      flex: 1;
+      appearance: none;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      cursor: pointer;
+      user-select: none;
+      touch-action: manipulation;
+      transition: background 0.12s, border-color 0.12s, transform 0.06s;
+    }
+
+    button:hover {
+      background: #232b36;
+      border-color: #48566a;
+    }
+
+    button:active, button.active {
+      background: var(--accent);
+      border-color: var(--accent-hover);
+      color: #fff;
+      transform: translateY(1px);
+    }
+
+    kbd {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.72rem;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: var(--text);
+    }
+
+    .cms-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+
+    .cms-inputs {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .cms-inputs label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    input[type="color"] {
+      width: 28px;
+      height: 24px;
+      padding: 0;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    select {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 0.82rem;
+    }
+
+    .reset-btn {
+      flex: 0 0 auto;
+      padding: 6px 14px;
+    }
+
+    .status-error {
+      padding: 12px 14px;
+      border-radius: 8px;
+      background: rgba(248, 81, 73, 0.12);
+      border: 1px solid rgba(248, 81, 73, 0.4);
+      color: #ff9b96;
+      font-size: 0.88rem;
+      display: none;
+    }
+
+    footer {
+      color: var(--muted);
+      font-size: 0.8rem;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>SPHIGS 3D Tank (CS215 Coursework)</h1>
+        <div class="subtitle">Original C source compiled directly to standalone WebAssembly — zero JS dependencies</div>
+      </div>
+      <div class="badge-row">
+        <span class="badge">WASM: <strong id="wasm-size">loading...</strong></span>
+        <span class="badge">Render: <strong id="render-ms">—</strong></span>
+      </div>
+    </header>
+
+    <div id="error-box" class="status-error"></div>
+
+    <div class="stage-card">
+      <div class="canvas-wrap" id="canvas-wrap" tabindex="0" aria-label="Interactive 3D Tank Canvas">
+        <canvas id="tank-canvas" width="750" height="500"></canvas>
+        <div class="overlay-hud" id="hud">
+          <span>Tank: 0°</span>
+          <span>Turret: 0°</span>
+          <span>Gun: 0°</span>
+        </div>
+      </div>
+
+      <div class="controls-grid">
+        <div class="control-group">
+          <div class="control-label">
+            <span>Whole Tank</span>
+            <span><kbd>,</kbd> <kbd>.</kbd></span>
+          </div>
+          <div class="btn-row">
+            <button data-key="," type="button">↺ Left</button>
+            <button data-key="." type="button">↻ Right</button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <div class="control-label">
+            <span>Gun Turret</span>
+            <span><kbd>a</kbd><kbd>d</kbd> or <kbd>←</kbd><kbd>→</kbd></span>
+          </div>
+          <div class="btn-row">
+            <button data-key="a" type="button">↺ Left</button>
+            <button data-key="d" type="button">↻ Right</button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <div class="control-label">
+            <span>Gun Elevation</span>
+            <span><kbd>w</kbd><kbd>s</kbd> or <kbd>↑</kbd><kbd>↓</kbd></span>
+          </div>
+          <div class="btn-row">
+            <button data-key="w" type="button">▲ Raise</button>
+            <button data-key="s" type="button">▼ Lower</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="cms-bar">
+        <div class="cms-inputs">
+          <label>
+            Tank Color
+            <input type="color" id="tank-color" value="#228b22" />
+          </label>
+          <label>
+            Background
+            <input type="color" id="bg-color" value="#14181e" />
+          </label>
+          <label>
+            Mode
+            <select id="render-mode">
+              <option value="3" selected>Lit Flat (SPHIGS LIT_FLAT)</option>
+              <option value="2">Unlit Flat</option>
+              <option value="1">Wireframe</option>
+            </select>
+          </label>
+        </div>
+        <button id="reset-btn" class="reset-btn" type="button">Reset (<kbd>r</kbd>)</button>
+      </div>
+    </div>
+
+    <footer>
+      Click the canvas or press keys anywhere on the page. Hold keys or buttons for continuous movement.
+    </footer>
+  </div>
+
+  <script>
+    (async function () {
+      const canvas = document.getElementById("tank-canvas");
+      const ctx = canvas.getContext("2d");
+      const hud = document.getElementById("hud");
+      const wasmSizeEl = document.getElementById("wasm-size");
+      const renderMsEl = document.getElementById("render-ms");
+      const errorBox = document.getElementById("error-box");
+
+      function showError(msg) {
+        errorBox.textContent = msg;
+        errorBox.style.display = "block";
+      }
+
+      let wasm;
+      let width = 750;
+      let height = 500;
+
+      function hexToRgb(hex) {
+        const v = parseInt(hex.slice(1), 16);
+        return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+      }
+
+      function blit() {
+        const ptr = wasm.tank_get_framebuffer();
+        const bytes = new Uint8ClampedArray(wasm.memory.buffer, ptr, width * height * 4);
+        ctx.putImageData(new ImageData(bytes, width, height), 0, 0);
+
+        const ta = Math.round(wasm.tank_get_tank_angle());
+        const tua = Math.round(wasm.tank_get_turret_angle());
+        const ga = Math.round(wasm.tank_get_gun_angle());
+        hud.innerHTML =
+          `<span>Tank: ${ta}°</span>` +
+          `<span>Turret: ${tua}°</span>` +
+          `<span>Gun: ${ga}°</span>`;
+      }
+
+      function sendKey(ch) {
+        if (!wasm) return;
+        const t0 = performance.now();
+        const changed = wasm.tank_key(ch.charCodeAt(0));
+        if (changed) {
+          blit();
+          const dt = performance.now() - t0;
+          renderMsEl.textContent = `${dt.toFixed(2)} ms`;
+        }
+      }
+
+      try {
+        const resp = await fetch("tank.wasm");
+        if (!resp.ok) throw new Error(`HTTP ${resp.status} loading tank.wasm`);
+        const buf = await resp.arrayBuffer();
+        wasmSizeEl.textContent = `${(buf.byteLength / 1024).toFixed(1)} KB`;
+
+        const { instance } = await WebAssembly.instantiate(buf, {});
+        wasm = instance.exports;
+        if (typeof wasm._initialize === "function") wasm._initialize();
+
+        const t0 = performance.now();
+        wasm.tank_init();
+        width = wasm.tank_get_width();
+        height = wasm.tank_get_height();
+        canvas.width = width;
+        canvas.height = height;
+        blit();
+        renderMsEl.textContent = `${(performance.now() - t0).toFixed(2)} ms`;
+      } catch (err) {
+        showError(`Failed to load tank.wasm: ${err.message}. Make sure you're viewing via http://localhost (not file://).`);
+        return;
+      }
+
+      // Smooth continuous input loop (supports holding keyboard keys OR on-screen buttons)
+      const activeKeys = new Set();
+      let lastTick = 0;
+
+      function mapKeyboardEvent(e) {
+        switch (e.key) {
+          case "ArrowUp":    return "w";
+          case "ArrowDown":  return "s";
+          case "ArrowLeft":  return "a";
+          case "ArrowRight": return "d";
+          case ",": case ".":
+          case "w": case "W":
+          case "s": case "S":
+          case "a": case "A":
+          case "d": case "D":
+            return e.key.toLowerCase();
+          default:
+            return null;
+        }
+      }
+
+      function highlightButton(ch, on) {
+        const btn = document.querySelector(`button[data-key="${ch}"]`);
+        if (btn) btn.classList.toggle("active", on);
+      }
+
+      window.addEventListener("keydown", (e) => {
+        if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+        if (e.key === "r" || e.key === "R") {
+          wasm.tank_reset();
+          blit();
+          return;
+        }
+        const mapped = mapKeyboardEvent(e);
+        if (!mapped) return;
+        e.preventDefault();
+        if (!activeKeys.has(mapped)) {
+          activeKeys.add(mapped);
+          highlightButton(mapped, true);
+          sendKey(mapped);
+          lastTick = performance.now();
+        }
+      });
+
+      window.addEventListener("keyup", (e) => {
+        const mapped = mapKeyboardEvent(e);
+        if (mapped) {
+          activeKeys.delete(mapped);
+          highlightButton(mapped, false);
+        }
+      });
+
+      window.addEventListener("blur", () => {
+        for (const ch of activeKeys) highlightButton(ch, false);
+        activeKeys.clear();
+      });
+
+      document.querySelectorAll("button[data-key]").forEach((btn) => {
+        const ch = btn.dataset.key;
+        const start = (e) => {
+          e.preventDefault();
+          btn.setPointerCapture?.(e.pointerId);
+          activeKeys.add(ch);
+          btn.classList.add("active");
+          sendKey(ch);
+          lastTick = performance.now();
+        };
+        const stop = () => {
+          activeKeys.delete(ch);
+          btn.classList.remove("active");
+        };
+        btn.addEventListener("pointerdown", start);
+        btn.addEventListener("pointerup", stop);
+        btn.addEventListener("pointercancel", stop);
+      });
+
+      function frameLoop(now) {
+        if (activeKeys.size > 0 && now - lastTick >= 24) {
+          lastTick = now;
+          for (const ch of activeKeys) sendKey(ch);
+        }
+        requestAnimationFrame(frameLoop);
+      }
+      requestAnimationFrame(frameLoop);
+
+      // CMS-style runtime configuration controls
+      document.getElementById("tank-color").addEventListener("input", (e) => {
+        const [r, g, b] = hexToRgb(e.target.value);
+        wasm.tank_set_color_rgb(2, r, g, b);
+        blit();
+      });
+
+      document.getElementById("bg-color").addEventListener("input", (e) => {
+        const [r, g, b] = hexToRgb(e.target.value);
+        wasm.tank_set_color_rgb(0, r, g, b);
+        blit();
+      });
+
+      document.getElementById("render-mode").addEventListener("change", (e) => {
+        wasm.tank_set_rendering_mode(parseInt(e.target.value, 10));
+        blit();
+      });
+
+      document.getElementById("reset-btn").addEventListener("click", () => {
+        wasm.tank_reset();
+        blit();
+      });
+    })();
+  </script>
+</body>
+</html>
